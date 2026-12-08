@@ -46,6 +46,7 @@ from keyboards.reply import main_menu_kb
 import services.storage as storage
 from services.storage import (
     add_stall_subscription,
+    can_browse_showcases,
     get_server_db,
     get_server_items_db,
     get_server_stall_db,
@@ -194,6 +195,12 @@ async def menu_stall(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
         await message.answer("Сначала настройте профиль через /start.")
         return
+    if not can_browse_showcases(message.from_user.id):
+        await message.answer(
+            "Чтобы просматривать прилавки и каталог, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
+            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+        )
+        return
     await state.clear()
     server = users_db[str(message.from_user.id)].get("server", "eu")
     rich_msg, kb = _render_stall(server, 0)
@@ -232,6 +239,12 @@ async def cb_stall_page(callback: CallbackQuery, bot: Bot) -> None:
 async def menu_catalog(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
         await message.answer("Сначала настройте профиль через /start.")
+        return
+    if not can_browse_showcases(message.from_user.id):
+        await message.answer(
+            "Чтобы просматривать каталог и витрины, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
+            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+        )
         return
     await state.clear()
     user = users_db[str(message.from_user.id)]

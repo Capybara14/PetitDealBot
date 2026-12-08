@@ -2,10 +2,12 @@ import asyncio
 import json
 import logging
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
 from config import (
+    ADMIN_IDS,
     ASIA_DB_FILE,
     DUMP_INTERVAL_SECONDS,
     EU_DB_FILE,
@@ -122,6 +124,30 @@ def has_profile(user_id: int | str) -> bool:
     return bool(user and user.get("server"))
 
 
+SHOWCASE_REQUIRED_SECONDS = 3 * 86400
+
+
+def touch_user_showcase(user_id: int | str) -> None:
+    """Обновляет время последней выкладки витрины пользователем."""
+    user = users_db.get(str(user_id))
+    if user is not None:
+        user["last_showcase_ts"] = time.time()
+
+
+def can_browse_showcases(user_id: int | str) -> bool:
+    """Проверяет, выкладывал ли пользователь витрину за последние 3 дня."""
+    if int(user_id) in ADMIN_IDS:
+        return True
+    user = users_db.get(str(user_id))
+    if not user:
+        return False
+    ts = user.get("last_showcase_ts")
+    if ts is None:
+        user["last_showcase_ts"] = time.time()
+        return True
+    return (time.time() - float(ts)) <= SHOWCASE_REQUIRED_SECONDS
+
+
 def dump_all() -> None:
     """Сохраняет прямые словари из памяти на диск."""
     _dump_json(USERS_FILE, users_db)
@@ -175,6 +201,7 @@ def add_items_to_server_db(server: str, user_id: str, items: list[str]) -> None:
         owners = items_db.setdefault(item, [])
         if user_id not in owners:
             owners.append(user_id)
+    touch_user_showcase(user_id)
     bump_cache_version()
 
 
@@ -198,6 +225,7 @@ def add_stall_to_server_db(server: str, user_id: str, stall_items: list[dict]) -
         owners = stall_db.setdefault(sname, [])
         if user_id not in owners:
             owners.append(user_id)
+    touch_user_showcase(user_id)
     bump_cache_version()
 
 

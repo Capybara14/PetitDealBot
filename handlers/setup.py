@@ -1,4 +1,5 @@
 import html
+import time
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -116,6 +117,7 @@ async def cb_set_lang(callback: CallbackQuery, state: FSMContext) -> None:
                 "lang": lang,
             }
         )
+        entry.setdefault("last_showcase_ts", time.time())
         await state.clear()
         if callback.message:
             await callback.message.edit_text(f"Язык: {'English' if lang == 'en' else 'Русский'}")

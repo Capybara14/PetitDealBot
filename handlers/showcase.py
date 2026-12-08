@@ -55,6 +55,7 @@ from services.gemini_worker import (
 import services.storage as storage
 from services.storage import (
     add_items_to_server_db,
+    can_browse_showcases,
     get_server_db,
     has_profile,
     hidden_shops,
@@ -62,6 +63,7 @@ from services.storage import (
     remove_item_from_showcase,
     remove_stall_item_from_showcase,
     remove_user_showcase,
+    touch_user_showcase,
     users_db,
 )
 
@@ -155,6 +157,12 @@ async def menu_showcases(message: Message, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
         await message.answer("Сначала настройте профиль через /start.")
         return
+    if not can_browse_showcases(message.from_user.id):
+        await message.answer(
+            "Чтобы просматривать чужие витрины, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
+            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+        )
+        return
     user = users_db[str(message.from_user.id)]
     server = user.get("server", "eu")
     rich_msg, kb = await _get_showcase_payload(server, 0, message.from_user.id)
@@ -168,6 +176,9 @@ async def menu_showcases(message: Message, bot: Bot) -> None:
 async def cb_showcase_nav(callback: CallbackQuery, bot: Bot) -> None:
     if not has_profile(callback.from_user.id):
         await callback.answer("Сначала настройте профиль через /start.")
+        return
+    if not can_browse_showcases(callback.from_user.id):
+        await callback.answer("Выложите свою витрину (раз в 3 дня), чтобы смотреть чужие.", show_alert=True)
         return
     try:
         index = int(callback.data.split(":", 1)[1])
@@ -199,6 +210,9 @@ async def cb_showcase_nav(callback: CallbackQuery, bot: Bot) -> None:
 async def cb_hide_shop(callback: CallbackQuery, bot: Bot) -> None:
     if not has_profile(callback.from_user.id):
         await callback.answer("Сначала настройте профиль через /start.")
+        return
+    if not can_browse_showcases(callback.from_user.id):
+        await callback.answer("Выложите свою витрину (раз в 3 дня), чтобы смотреть чужие.", show_alert=True)
         return
     parts = callback.data.split(":", 2)
     if len(parts) != 3:
@@ -826,6 +840,7 @@ async def handle_photo(message: Message) -> None:
     if photo.file_id not in shop["photos"]:
         shop["photos"].append(photo.file_id)
         storage.bump_cache_version()
+    touch_user_showcase(message.from_user.id)
 
     await message.answer(
         f"Фотография добавлена на вашу витрину ({len(shop['photos'])}/{MAX_USER_PHOTOS} фото)."
