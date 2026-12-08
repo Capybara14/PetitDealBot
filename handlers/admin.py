@@ -8,15 +8,19 @@ from config import (
     ADMIN_IDS,
     CATEGORIES,
     CATEGORY_LABELS,
+    CLEAN_NAME_TO_ITEM_ID,
+    ITEMS_DB,
     NAME_TO_ITEM_ID,
     add_item,
     get_item_name,
     normalize_text,
+    strip_quotes,
 )
 from handlers.stall import resolve_stall_name
 from keyboards.inline import cancel_kb, item_category_kb
 from services.storage import (
     bump_cache_version,
+    delete_item_from_db,
     dump_all_async,
     remove_item_from_showcase,
     remove_stall_item_from_showcase,
@@ -30,6 +34,10 @@ MAX_ITEM_LEN = 100
 
 class AdminAddItemStates(StatesGroup):
     waiting_category = State()
+    waiting_name = State()
+
+
+class AdminRemoveItemStates(StatesGroup):
     waiting_name = State()
 
 
@@ -104,14 +112,14 @@ async def cb_admin_delete_stall(callback: CallbackQuery) -> None:
         await callback.answer("Этот товар уже отсутствует на прилавке.", show_alert=True)
 
 
-@router.message(Command("del_item"))
-async def cmd_admin_delete_item(message: Message, command: CommandObject) -> None:
+@router.message(Command("del_shop_item"))
+async def cmd_admin_delete_shop_item(message: Message, command: CommandObject) -> None:
     if not message.from_user or message.from_user.id not in ADMIN_IDS:
         await message.answer("У вас нет прав для этой команды.")
         return
     args = (command.args or "").split()
     if len(args) != 2 or not args[0].isdigit():
-        await message.answer("Использование: /del_item <user_id> <item_id>")
+        await message.answer("Использование: /del_shop_item <user_id> <item_id>")
         return
     owner_id, item_id = args[0], args[1]
     server = users_db.get(owner_id, {}).get("server", "eu")
@@ -184,8 +192,8 @@ async def cmd_unban(message: Message, command: CommandObject) -> None:
     await message.answer(f"Пользователь {target_id} разблокирован.")
 
 
-@router.message(Command("add_item"))
-async def cmd_add_item(message: Message, state: FSMContext) -> None:
+@router.message(Command("db_add"))
+async def cmd_db_add(message: Message, state: FSMContext) -> None:
     if not message.from_user or message.from_user.id not in ADMIN_IDS:
         await message.answer("У вас нет прав для этой команды.")
         return
@@ -231,7 +239,7 @@ async def process_admin_add_item(message: Message, state: FSMContext) -> None:
     category = data.get("category")
     if category not in CATEGORIES:
         await state.clear()
-        await message.answer("Категория не выбрана, начните заново через /add_item.")
+        await message.answer("Категория не выбрана, начните заново через /db_add.")
         return
 
     lines = [line.strip() for line in message.text.splitlines() if line.strip()]
@@ -268,3 +276,74 @@ async def process_admin_add_item(message: Message, state: FSMContext) -> None:
         parts.append(f"Слишком длинные (макс. {MAX_ITEM_LEN} симв.):\n• " + "\n• ".join(too_long))
 
     await message.answer("\n\n".join(parts), reply_markup=cancel_kb())
+
+
+def _find_item_id(raw_line: str) -> str | None:
+    if raw_line.isdigit() and raw_line in ITEMS_DB:
+        return raw_line
+    candidates = [p.strip() for p in raw_line.split("|") if p.strip()] if "|" in raw_line else [raw_line]
+    for candidate in candidates:
+        norm = normalize_text(candidate)
+        if norm in NAME_TO_ITEM_ID:
+            return NAME_TO_ITEM_ID[norm]
+        clean = strip_quotes(norm)
+        if clean in CLEAN_NAME_TO_ITEM_ID:
+            return CLEAN_NAME_TO_ITEM_ID[clean]
+    return None
+
+
+@router.message(Command("db_del"))
+async def cmd_db_del(message: Message, state: FSMContext) -> None:
+    if not message.from_user or message.from_user.id not in ADMIN_IDS:
+        await message.answer("У вас нет прав для этой команды.")
+        return
+    await state.set_state(AdminRemoveItemStates.waiting_name)
+    await message.answer(
+        "Отправляйте предметы для удаления из базы данных (по названию RU/EN или ID, можно несколько с новой строки).\n"
+        "Также поддерживается формат <code>русское название | english name | цена</code>.\n"
+        "Когда закончите, нажмите «Отмена».",
+        parse_mode="HTML",
+        reply_markup=cancel_kb(),
+    )
+
+
+@router.message(AdminRemoveItemStates.waiting_name)
+async def process_admin_remove_item(message: Message, state: FSMContext) -> None:
+    if not message.from_user or message.from_user.id not in ADMIN_IDS:
+        await state.clear()
+        await message.answer("У вас нет прав для этой команды.")
+        return
+    if not message.text:
+        await message.answer("Пожалуйста, введите название или ID предмета текстом.", reply_markup=cancel_kb())
+        return
+
+    lines = [line.strip() for line in message.text.splitlines() if line.strip()]
+    if not lines:
+        await message.answer("Список не может быть пустым.", reply_markup=cancel_kb())
+        return
+
+    resolved = [(raw_line, _find_item_id(raw_line)) for raw_line in lines]
+    removed, not_found = [], []
+    seen_ids: set[str] = set()
+    for raw_line, item_id in resolved:
+        if not item_id:
+            not_found.append(raw_line)
+            continue
+        if item_id in seen_ids:
+            continue
+        seen_ids.add(item_id)
+        info = delete_item_from_db(item_id)
+        if info:
+            cat_label = CATEGORY_LABELS.get(info.get("category", ""), info.get("category", ""))
+            removed.append(f"[{item_id}] {info['ru']} | {info['en']} ({cat_label})")
+
+    if removed:
+        await dump_all_async()
+
+    parts = []
+    if removed:
+        parts.append("Удалено из базы:\n• " + "\n• ".join(removed))
+    if not_found:
+        parts.append("Не найдено в базе:\n• " + "\n• ".join(not_found))
+
+    await message.answer("\n\n".join(parts) or "Ничего не удалено.", reply_markup=cancel_kb())

@@ -153,6 +153,22 @@ def add_item(category: str, ru_name: str, en_name: str, price: int = 0) -> str:
     return item_id
 
 
+def remove_item(item_id: str) -> dict | None:
+    """Удаляет предмет по ID из памяти и поисковых индексов."""
+    info = ITEMS_DB.pop(item_id, None)
+    if not info:
+        return None
+    ITEMS_BY_CATEGORY.get(info.get("category", ""), set()).discard(item_id)
+    for key in (info.get("ru", ""), info.get("en", "")):
+        if key:
+            if NAME_TO_ITEM_ID.get(key) == item_id:
+                NAME_TO_ITEM_ID.pop(key, None)
+            clean_key = strip_quotes(key)
+            if clean_key and CLEAN_NAME_TO_ITEM_ID.get(clean_key) == item_id:
+                CLEAN_NAME_TO_ITEM_ID.pop(clean_key, None)
+    return info
+
+
 def get_items_payload() -> dict:
     return {
         "next_id": _next_item_id,

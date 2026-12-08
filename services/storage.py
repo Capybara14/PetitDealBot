@@ -19,6 +19,7 @@ from config import (
     USERS_FILE,
     get_items_payload,
     normalize_text,
+    remove_item,
     save_items_set,
 )
 
@@ -292,6 +293,24 @@ def remove_user_showcase(server: str, user_id: str) -> bool:
                 del stall_db[sname]
     bump_cache_version()
     return True
+
+
+def delete_item_from_db(item_id: str) -> dict | None:
+    """Полностью удаляет предмет из базы предметов, всех витрин, подписок и жалоб."""
+    info = remove_item(item_id)
+    if not info:
+        return None
+    for server in ("eu", "asia"):
+        for shop in get_server_db(server).values():
+            items = shop.get("items", [])
+            if item_id in items:
+                shop["items"] = [iid for iid in items if iid != item_id]
+        get_server_items_db(server).pop(item_id, None)
+        subscriptions_db.pop(f"{server}:{item_id}", None)
+        for k in [k for k in pending_fake_checks if k[0] == server and k[1] == item_id]:
+            pending_fake_checks.pop(k, None)
+    bump_cache_version()
+    return info
 
 
 def is_subscribed(server: str, item_id: str, user_id: int) -> bool:
