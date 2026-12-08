@@ -169,7 +169,13 @@ async def menu_showcases(message: Message, bot: Bot) -> None:
     if not rich_msg:
         await message.answer("Пока нет ни одной витрины.")
         return
-    await bot(SendRichMessage(chat_id=message.chat.id, rich_message=rich_msg, reply_markup=kb))
+    try:
+        await bot(SendRichMessage(chat_id=message.chat.id, rich_message=rich_msg, reply_markup=kb))
+    except TelegramBadRequest as e:
+        if "PHOTO" in str(e).upper():
+            await message.answer("Часть фотографий витрины устарела (возможно, от другого бота) и не может быть отображена.")
+        else:
+            raise
 
 
 @router.callback_query(F.data.startswith("showcase:"))
@@ -434,7 +440,21 @@ async def menu_my_showcase(message: Message, state: FSMContext, bot: Bot) -> Non
         return
     await state.clear()
     rich_msg, kb = _build_my_showcase_message(message.from_user.id)
-    await bot(SendRichMessage(chat_id=message.chat.id, rich_message=rich_msg, reply_markup=kb))
+    try:
+        await bot(SendRichMessage(chat_id=message.chat.id, rich_message=rich_msg, reply_markup=kb))
+    except TelegramBadRequest as e:
+        if "PHOTO" in str(e).upper():
+            uid_key = str(message.from_user.id)
+            server = users_db[uid_key].get("server", "eu")
+            shop = get_server_db(server).get(uid_key)
+            if shop and shop.get("photos"):
+                shop["photos"].clear()
+                storage.bump_cache_version()
+            rich_msg, kb = _build_my_showcase_message(message.from_user.id)
+            await bot(SendRichMessage(chat_id=message.chat.id, rich_message=rich_msg, reply_markup=kb))
+            await message.answer("Старые фото витрины были сброшены (они принадлежали другому боту). Загрузите их заново.")
+        else:
+            raise
 
 
 @router.callback_query(F.data == "my_showcase_back")
