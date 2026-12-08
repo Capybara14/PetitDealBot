@@ -29,13 +29,13 @@ async def main() -> None:
     bot = Bot(token=BOT_TOKEN)
     await bot.set_my_commands(
         [
-            BotCommand(command="start", description="🏠 Главное меню"),
-            BotCommand(command="showcases", description="🛍️ Просмотр витрин"),
-            BotCommand(command="catalog", description="📋 Каталог"),
-            BotCommand(command="stall", description="🏪 Прилавок"),
-            BotCommand(command="add", description="🏪 Моя витрина"),
-            BotCommand(command="settings", description="⚙️ Настройки профиля"),
-            BotCommand(command="bug", description="🐞 Сообщить о баге"),
+            BotCommand(command="start", description="Главное меню"),
+            BotCommand(command="showcases", description="Просмотр витрин"),
+            BotCommand(command="catalog", description="Каталог"),
+            BotCommand(command="stall", description="Прилавок"),
+            BotCommand(command="add", description="Моя витрина"),
+            BotCommand(command="settings", description="Настройки профиля"),
+            BotCommand(command="bug", description="Сообщить о баге"),
         ],
         scope=BotCommandScopeAllPrivateChats(),
     )

@@ -414,7 +414,7 @@ async def _worker_loop(bot: Bot) -> None:
                     await bot.send_message(
                         task.chat_id,
                         f"Достигнут лимит витрины ({MAX_USER_PHOTOS} фото). "
-                        "Удалите витрину через «🏪 Моя витрина».",
+                        "Удалите витрину через «🏠 Моя витрина».",
                     )
                     continue
                 shop["photos"].append(task.file_id)

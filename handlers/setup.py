@@ -169,7 +169,7 @@ async def process_bug_report(message: Message, state: FSMContext, bot: Bot) -> N
 
     sender = f"@{message.from_user.username}" if message.from_user.username else message.from_user.full_name
     admin_text = (
-        f"🐞 <b>Репорт о баге</b>\n"
+        f"<b>Репорт о баге</b>\n"
         f"От: {html.escape(sender)} (ID: <code>{message.from_user.id}</code>)\n\n"
         f"{html.escape(report_text[:3500])}"
     )

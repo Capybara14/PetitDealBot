@@ -115,7 +115,7 @@ def _render_stall(server: str, page: int) -> tuple[InputRichMessage, InlineKeybo
     page = max(0, min(page, total_pages - 1))
     page_entries = all_stall[page * CATALOG_PAGE_SIZE : (page + 1) * CATALOG_PAGE_SIZE]
     blocks = [
-        InputRichBlockSectionHeading(text="🏪 Прилавок", size=2),
+        InputRichBlockSectionHeading(text="🛒 Прилавок", size=2),
         InputRichBlockParagraph(text=f"Товаров на прилавках: {len(all_stall)}"),
     ]
     if not page_entries:
@@ -189,7 +189,7 @@ def _render_catalog(server: str, category: str, page: int, lang: str) -> tuple[I
     return InputRichMessage(blocks=blocks), catalog_kb(category, page, total_pages)
 
 
-@router.message(F.text == "🏪 Прилавок")
+@router.message(F.text == "🛒 Прилавок")
 @router.message(Command("stall"))
 async def menu_stall(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
@@ -198,7 +198,7 @@ async def menu_stall(message: Message, state: FSMContext, bot: Bot) -> None:
     if not can_browse_showcases(message.from_user.id):
         await message.answer(
             "Чтобы просматривать прилавки и каталог, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
-            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+            "Откройте «🏠 Моя витрина» и добавьте фото или предметы."
         )
         return
     await state.clear()
@@ -243,7 +243,7 @@ async def menu_catalog(message: Message, state: FSMContext, bot: Bot) -> None:
     if not can_browse_showcases(message.from_user.id):
         await message.answer(
             "Чтобы просматривать каталог и витрины, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
-            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+            "Откройте «🏠 Моя витрина» и добавьте фото или предметы."
         )
         return
     await state.clear()
@@ -298,7 +298,7 @@ def _render_item_details(
     ]
     item_name = get_item_name(item_id, lang)
     price = get_item_price(item_id)
-    blocks = [InputRichBlockSectionHeading(text=f"🔍 {item_name}", size=2)]
+    blocks = [InputRichBlockSectionHeading(text=item_name, size=2)]
     if price > 0:
         blocks.append(InputRichBlockParagraph(text=f"Цена: {price}"))
 
@@ -317,7 +317,7 @@ def _render_item_details(
                         " ",
                         RichTextButton(
                             button=RichMessageButton(
-                                text="🚫 Нет",
+                                text="Нет",
                                 callback_data=f"fake_item:{server}:{item_id}:{owner_id}",
                                 style="danger",
                             )
@@ -464,7 +464,7 @@ async def cb_fake_item(callback: CallbackQuery, bot: Bot) -> None:
         report_msg = InputRichMessage(
             blocks=[
                 media_block,
-                InputRichBlockParagraph(text=f"🚫 Повторная жалоба: товара «{item_name}» нет в витрине (владелец отрицал)"),
+                InputRichBlockParagraph(text=f"⚠️ Повторная жалоба: товара «{item_name}» нет в витрине (владелец отрицал)"),
                 InputRichBlockParagraph(
                     text=["Пожаловался: ", reporter, " (ID: ", RichTextCode(text=str(callback.from_user.id)), ")"]
                 ),
@@ -478,12 +478,12 @@ async def cb_fake_item(callback: CallbackQuery, bot: Bot) -> None:
                 InputRichBlockButtons(
                     buttons=[
                         RichMessageButton(
-                            text="🗑️ Удалить товар",
+                            text="Удалить товар",
                             callback_data=f"adm_del_item:{server}:{item_id}:{owner_id}",
                             style="danger",
                         ),
                         RichMessageButton(
-                            text="💥 Удалить витрину",
+                            text="Удалить витрину",
                             callback_data=f"adm_del_shop:{server}:{owner_id}",
                             style="danger",
                         ),
@@ -640,7 +640,7 @@ async def cb_pick_stall(callback: CallbackQuery, bot: Bot) -> None:
         return
 
     shop_db = get_server_db(server)
-    blocks = [InputRichBlockSectionHeading(text=f"🏪 {sname}", size=2)]
+    blocks = [InputRichBlockSectionHeading(text=sname, size=2)]
     for owner_id in owner_ids:
         owner = users_db.get(owner_id, {})
         stall_entry = next(
@@ -755,7 +755,7 @@ async def process_search_query(message: Message, state: FSMContext, bot: Bot) ->
                     valign="middle",
                     text=RichTextButton(
                         button=RichMessageButton(
-                            text=f"🏪 {sname}",
+                            text=f"🛒 {sname}",
                             callback_data=f"pick_stall:0:{skey}",
                         )
                     ),

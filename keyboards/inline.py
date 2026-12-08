@@ -6,7 +6,7 @@ from config import CATEGORIES, CATEGORY_LABELS
 def cancel_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="⤴️ Отмена", callback_data="cancel")]
+            [InlineKeyboardButton(text="Отмена", callback_data="cancel")]
         ]
     )
 
@@ -30,7 +30,7 @@ def showcase_nav_kb(index: int, total: int, owner_id: str) -> InlineKeyboardMark
     rows = []
     if total > 1:
         rows.append(_nav_row(index, total, "showcase"))
-    rows.append([InlineKeyboardButton(text="🙈 Не интересно", callback_data=f"hide_shop:{index}:{owner_id}")])
+    rows.append([InlineKeyboardButton(text="Не интересно", callback_data=f"hide_shop:{index}:{owner_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -118,26 +118,26 @@ def item_category_kb() -> InlineKeyboardMarkup:
         for cat in CATEGORIES
     ]
     rows.append([InlineKeyboardButton(text="🔍 Ручной поиск", callback_data="start_search")])
-    rows.append([InlineKeyboardButton(text="⤴️ Отмена", callback_data="cancel")])
+    rows.append([InlineKeyboardButton(text="Отмена", callback_data="cancel")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def my_showcase_kb(has_content: bool) -> InlineKeyboardMarkup:
     rows = [
         [
-            InlineKeyboardButton(text="📸 Добавить фото", callback_data="my_add_photo", style="primary"),
+            InlineKeyboardButton(text="📷 Добавить фото", callback_data="my_add_photo", style="primary"),
             InlineKeyboardButton(text="➕ Добавить предмет", callback_data="my_add_item", style="primary"),
         ]
     ]
     if has_content:
-        rows.append([InlineKeyboardButton(text="🗑️ Очистить витрину", callback_data="clear_showcase")])
+        rows.append([InlineKeyboardButton(text="Очистить витрину", callback_data="clear_showcase")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def my_item_details_kb(item_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🗑️ Снять с витрины", callback_data=f"my_rm_item:{item_id}", style="danger")],
+            [InlineKeyboardButton(text="Снять с витрины", callback_data=f"my_rm_item:{item_id}", style="danger")],
             [InlineKeyboardButton(text="⬅️ Назад к витрине", callback_data="my_showcase_back")],
         ]
     )
@@ -147,10 +147,10 @@ def add_item_mode_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="✍️ Вручную", callback_data="my_add_item_manual", style="primary"),
-                InlineKeyboardButton(text="🖼️ Со скриншота", callback_data="my_add_item_scan", style="primary"),
+                InlineKeyboardButton(text="✏️ Вручную", callback_data="my_add_item_manual", style="primary"),
+                InlineKeyboardButton(text="📷 Со скриншота", callback_data="my_add_item_scan", style="primary"),
             ],
-            [InlineKeyboardButton(text="⤴️ Отмена", callback_data="cancel")],
+            [InlineKeyboardButton(text="Отмена", callback_data="cancel")],
         ]
     )
 
@@ -160,7 +160,7 @@ def owner_check_item_kb(server: str, item_id: str) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="🗑️ Да, снять с витрины",
+                    text="Да, снять с витрины",
                     callback_data=f"owner_confirm_empty:{server}:{item_id}",
                     style="danger",
                 )

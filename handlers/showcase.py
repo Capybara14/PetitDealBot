@@ -105,7 +105,7 @@ def _build_showcase_rich_message(server: str, owner_id: str, shop: dict) -> Inpu
     ]
     stall_items = shop.get("stall", [])
     if stall_items:
-        blocks.append(InputRichBlockParagraph(text="🏪 Прилавок:"))
+        blocks.append(InputRichBlockParagraph(text="🛒 Прилавок:"))
         for entry in stall_items[:15]:
             blocks.append(
                 InputRichBlockParagraph(
@@ -117,7 +117,7 @@ def _build_showcase_rich_message(server: str, owner_id: str, shop: dict) -> Inpu
         InputRichBlockButtons(
             buttons=[
                 RichMessageButton(
-                    text="⚠️ Пожаловаться",
+                    text="Пожаловаться",
                     callback_data=f"report:{server}:{owner_id}",
                     style="danger",
                 )
@@ -152,7 +152,7 @@ async def _get_showcase_payload(server: str, index: int, viewer_id: int):
     return rich_msg, showcase_nav_kb(index, len(active_shops), owner_id)
 
 
-@router.message(F.text == "🛍️ Просмотр витрин")
+@router.message(F.text == "👀 Просмотр витрин")
 @router.message(Command("showcases"))
 async def menu_showcases(message: Message, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
@@ -161,7 +161,7 @@ async def menu_showcases(message: Message, bot: Bot) -> None:
     if not can_browse_showcases(message.from_user.id):
         await message.answer(
             "Чтобы просматривать чужие витрины, нужно выкладывать свою витрину хотя бы раз в 3 дня.\n"
-            "Откройте «🏪 Моя витрина» и добавьте фото или предметы."
+            "Откройте «🏠 Моя витрина» и добавьте фото или предметы."
         )
         return
     user = users_db[str(message.from_user.id)]
@@ -309,7 +309,7 @@ async def cb_report_showcase(callback: CallbackQuery, bot: Bot) -> None:
             InputRichBlockButtons(
                 buttons=[
                     RichMessageButton(
-                        text="💥 Удалить всю витрину",
+                        text="Удалить всю витрину",
                         callback_data=f"adm_del_shop:{server}:{owner_id}",
                         style="danger",
                     )
@@ -374,10 +374,15 @@ def _build_my_showcase_message(user_id: int) -> tuple[InputRichMessage, InlineKe
                 )
             )
 
-    blocks.append(InputRichBlockSectionHeading(text=f"🏪 Моя витрина (фото: {len(photos)}/{MAX_USER_PHOTOS})", size=2))
+    blocks.append(InputRichBlockSectionHeading(text=f"🏠 Моя витрина (фото: {len(photos)}/{MAX_USER_PHOTOS})", size=2))
 
     if not item_ids:
-        blocks.append(InputRichBlockParagraph(text="На витрине пока нет предметов из магазина Гленна."))
+        empty_text = (
+            "На витрине пока нет предметов из магазина Гленна."
+            if stall_items
+            else "На витрине пока нет предметов (можно добавить магазин Гленна или скриншот прилавка)."
+        )
+        blocks.append(InputRichBlockParagraph(text=empty_text))
     else:
         sorted_ids = sorted(item_ids, key=lambda iid: get_item_name(iid, lang))
         table_rows = [
@@ -401,7 +406,7 @@ def _build_my_showcase_message(user_id: int) -> tuple[InputRichMessage, InlineKe
         blocks.append(InputRichBlockTable(cells=table_rows, is_bordered=True, is_striped=True))
 
     if stall_items:
-        blocks.append(InputRichBlockSectionHeading(text="🏪 Прилавок", size=2))
+        blocks.append(InputRichBlockSectionHeading(text="🛒 Прилавок", size=2))
         stall_rows = [
             [
                 RichBlockTableCell(align="left", valign="middle", text="Товар (нажмите, чтобы снять)", is_header=True),
@@ -433,7 +438,7 @@ def _build_my_showcase_message(user_id: int) -> tuple[InputRichMessage, InlineKe
     return InputRichMessage(blocks=blocks), my_showcase_kb(bool(photos or item_ids or stall_items))
 
 
-@router.message(F.text == "🏪 Моя витрина")
+@router.message(F.text == "🏠 Моя витрина")
 @router.message(Command("add"))
 async def menu_my_showcase(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
@@ -514,7 +519,7 @@ async def cb_my_item_details(callback: CallbackQuery, bot: Bot) -> None:
     cat_label = CATEGORY_LABELS.get(info.get("category", "предметы"), "")
 
     blocks = [
-        InputRichBlockSectionHeading(text=f"📦 {item_name}", size=2),
+        InputRichBlockSectionHeading(text=item_name, size=2),
         InputRichBlockParagraph(text=f"Категория: {cat_label}"),
     ]
     if price > 0:
@@ -604,7 +609,8 @@ async def cb_my_add_item(callback: CallbackQuery) -> None:
     await callback.answer()
     if callback.message:
         await callback.message.answer(
-            "Выберите способ добавления предметов на витрину:",
+            "Выберите способ добавления на витрину.\n"
+            "Со скриншота можно добавить как магазин Гленна, так и ваш прилавок:",
             reply_markup=add_item_mode_kb(),
         )
 
@@ -632,7 +638,7 @@ async def cb_my_add_item_scan(callback: CallbackQuery, state: FSMContext) -> Non
     await callback.answer()
     if callback.message:
         await callback.message.edit_text(
-            "Отправьте скриншот магазина Гленна, на котором чётко видны все названия предметов — "
+            "Отправьте скриншот магазина Гленна или прилавка, на котором чётко видны названия товаров — "
             "бот автоматически распознает их и добавит на вашу витрину.",
             reply_markup=cancel_kb(),
         )
