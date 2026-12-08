@@ -79,6 +79,7 @@ class AdminAddItemStates(StatesGroup):
 
 
 class MyShowcaseStates(StatesGroup):
+    waiting_photo = State()
     waiting_item_query = State()
     waiting_scan_photo = State()
 
@@ -479,17 +480,20 @@ async def cb_my_showcase_back(callback: CallbackQuery, bot: Bot) -> None:
 
 
 @router.callback_query(F.data == "my_add_photo")
-async def cb_my_add_photo(callback: CallbackQuery) -> None:
+async def cb_my_add_photo(callback: CallbackQuery, state: FSMContext) -> None:
     if not has_profile(callback.from_user.id):
         await callback.answer("Сначала настройте профиль через /start.")
         return
     uid_key = str(callback.from_user.id)
     server = users_db[uid_key].get("server", "eu")
     count = len(get_server_db(server).get(uid_key, {}).get("photos", []))
+    await state.set_state(MyShowcaseStates.waiting_photo)
     await callback.answer()
     if callback.message:
         await callback.message.answer(
-            f"Отправьте фотографию(и) для вашей витрины (сейчас загружено: {count}/{MAX_USER_PHOTOS} фото)."
+            f"Отправьте фотографию(и) для вашей витрины (сейчас загружено: {count}/{MAX_USER_PHOTOS} фото).\n"
+            "Когда закончите, нажмите «Отмена».",
+            reply_markup=cancel_kb(),
         )
 
 
@@ -836,9 +840,10 @@ async def process_admin_add_item(message: Message, state: FSMContext) -> None:
     await message.answer("\n\n".join(parts), reply_markup=cancel_kb())
 
 
-@router.message(F.photo)
-async def handle_photo(message: Message) -> None:
+@router.message(MyShowcaseStates.waiting_photo, F.photo)
+async def handle_photo(message: Message, state: FSMContext) -> None:
     if not has_profile(message.from_user.id):
+        await state.clear()
         await message.answer("Сначала настройте профиль через /start.")
         return
 
@@ -846,6 +851,7 @@ async def handle_photo(message: Message) -> None:
     server = users_db[uid_key].get("server", "eu")
     shop = get_server_db(server).setdefault(uid_key, {"photos": [], "items": []})
     if len(shop["photos"]) >= MAX_USER_PHOTOS:
+        await state.clear()
         await message.answer(
             f"Достигнут лимит: максимум {MAX_USER_PHOTOS} фото на человека.",
             reply_markup=my_showcase_kb(True),
@@ -854,7 +860,7 @@ async def handle_photo(message: Message) -> None:
 
     photo = message.photo[-1]
     if photo.file_size and photo.file_size > MAX_PHOTO_BYTES:
-        await message.answer("Файл слишком большой (максимум 10 МБ).")
+        await message.answer("Файл слишком большой (максимум 10 МБ).", reply_markup=cancel_kb())
         return
 
     if photo.file_id not in shop["photos"]:
@@ -863,5 +869,11 @@ async def handle_photo(message: Message) -> None:
     touch_user_showcase(message.from_user.id)
 
     await message.answer(
-        f"Фотография добавлена на вашу витрину ({len(shop['photos'])}/{MAX_USER_PHOTOS} фото)."
+        f"Фотография добавлена на вашу витрину ({len(shop['photos'])}/{MAX_USER_PHOTOS} фото).",
+        reply_markup=cancel_kb(),
     )
+
+
+@router.message(MyShowcaseStates.waiting_photo)
+async def handle_not_photo(message: Message) -> None:
+    await message.answer("Пожалуйста, отправьте фотографию или нажмите «Отмена».", reply_markup=cancel_kb())
