@@ -105,7 +105,7 @@ def _build_showcase_rich_message(server: str, owner_id: str, shop: dict) -> Inpu
     ]
     stall_items = shop.get("stall", [])
     if stall_items:
-        blocks.append(InputRichBlockParagraph(text="🪑 Прилавок:"))
+        blocks.append(InputRichBlockParagraph(text="🏪 Прилавок:"))
         for entry in stall_items[:15]:
             blocks.append(
                 InputRichBlockParagraph(
@@ -401,7 +401,7 @@ def _build_my_showcase_message(user_id: int) -> tuple[InputRichMessage, InlineKe
         blocks.append(InputRichBlockTable(cells=table_rows, is_bordered=True, is_striped=True))
 
     if stall_items:
-        blocks.append(InputRichBlockSectionHeading(text="🪑 Прилавок", size=2))
+        blocks.append(InputRichBlockSectionHeading(text="🏪 Прилавок", size=2))
         stall_rows = [
             [
                 RichBlockTableCell(align="left", valign="middle", text="Товар (нажмите, чтобы снять)", is_header=True),

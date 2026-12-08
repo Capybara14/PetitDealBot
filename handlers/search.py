@@ -115,7 +115,7 @@ def _render_stall(server: str, page: int) -> tuple[InputRichMessage, InlineKeybo
     page = max(0, min(page, total_pages - 1))
     page_entries = all_stall[page * CATALOG_PAGE_SIZE : (page + 1) * CATALOG_PAGE_SIZE]
     blocks = [
-        InputRichBlockSectionHeading(text="🪑 Прилавок", size=2),
+        InputRichBlockSectionHeading(text="🏪 Прилавок", size=2),
         InputRichBlockParagraph(text=f"Товаров на прилавках: {len(all_stall)}"),
     ]
     if not page_entries:
@@ -189,7 +189,7 @@ def _render_catalog(server: str, category: str, page: int, lang: str) -> tuple[I
     return InputRichMessage(blocks=blocks), catalog_kb(category, page, total_pages)
 
 
-@router.message(F.text == "🪑 Прилавок")
+@router.message(F.text == "🏪 Прилавок")
 @router.message(Command("stall"))
 async def menu_stall(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
@@ -234,7 +234,7 @@ async def cb_stall_page(callback: CallbackQuery, bot: Bot) -> None:
     await callback.answer()
 
 
-@router.message(F.text == "📋 Каталог предметов")
+@router.message(F.text == "📋 Каталог")
 @router.message(Command("catalog"))
 async def menu_catalog(message: Message, state: FSMContext, bot: Bot) -> None:
     if not has_profile(message.from_user.id):
@@ -640,7 +640,7 @@ async def cb_pick_stall(callback: CallbackQuery, bot: Bot) -> None:
         return
 
     shop_db = get_server_db(server)
-    blocks = [InputRichBlockSectionHeading(text=f"🪑 {sname}", size=2)]
+    blocks = [InputRichBlockSectionHeading(text=f"🏪 {sname}", size=2)]
     for owner_id in owner_ids:
         owner = users_db.get(owner_id, {})
         stall_entry = next(
@@ -755,7 +755,7 @@ async def process_search_query(message: Message, state: FSMContext, bot: Bot) ->
                     valign="middle",
                     text=RichTextButton(
                         button=RichMessageButton(
-                            text=f"🪑 {sname}",
+                            text=f"🏪 {sname}",
                             callback_data=f"pick_stall:0:{skey}",
                         )
                     ),

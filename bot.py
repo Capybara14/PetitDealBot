@@ -31,8 +31,8 @@ async def main() -> None:
         [
             BotCommand(command="start", description="🏠 Главное меню"),
             BotCommand(command="showcases", description="🛍️ Просмотр витрин"),
-            BotCommand(command="catalog", description="📋 Каталог предметов"),
-            BotCommand(command="stall", description="🪑 Прилавок"),
+            BotCommand(command="catalog", description="📋 Каталог"),
+            BotCommand(command="stall", description="🏪 Прилавок"),
             BotCommand(command="add", description="🏪 Моя витрина"),
             BotCommand(command="settings", description="⚙️ Настройки профиля"),
             BotCommand(command="bug", description="🐞 Сообщить о баге"),
