@@ -196,8 +196,10 @@ async def cb_cancel(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     if callback.message:
         try:
-            await callback.message.edit_reply_markup(reply_markup=None)
+            await callback.message.edit_text("Действие отменено.")
         except TelegramBadRequest:
-            pass
-        await callback.message.answer("Действие отменено.", reply_markup=main_menu_kb())
+            try:
+                await callback.message.edit_reply_markup(reply_markup=None)
+            except TelegramBadRequest:
+                pass
     await callback.answer()
