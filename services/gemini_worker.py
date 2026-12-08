@@ -409,15 +409,12 @@ async def _worker_loop(bot: Bot) -> None:
             db = get_server_db(server)
 
             shop = db.setdefault(uid_key, {"photos": [], "items": []})
+            photo_limit_note = ""
             if task.save_photo and task.file_id not in shop["photos"]:
-                if len(shop["photos"]) >= MAX_USER_PHOTOS:
-                    await bot.send_message(
-                        task.chat_id,
-                        f"Достигнут лимит витрины ({MAX_USER_PHOTOS} фото). "
-                        "Удалите витрину через «🏠 Моя витрина».",
-                    )
-                    continue
-                shop["photos"].append(task.file_id)
+                if len(shop["photos"]) < MAX_USER_PHOTOS:
+                    shop["photos"].append(task.file_id)
+                else:
+                    photo_limit_note = f"\n\n⚠️ Лимит фото витрины ({MAX_USER_PHOTOS}) уже достигнут, скриншот не добавлен."
 
             if screen_type == "stall":
                 add_stall_to_server_db(server, uid_key, found_items)
@@ -427,12 +424,10 @@ async def _worker_loop(bot: Bot) -> None:
                         f"• {x['name']} — {x['count']} шт. × {x['price']}"
                         for x in found_items
                     ]
-                    await bot.send_message(
-                        task.chat_id,
-                        "Скриншот прилавка обработан! Добавлены товары:\n" + "\n".join(lines)[:3500],
-                    )
+                    text = "Скриншот прилавка обработан! Добавлены товары:\n" + "\n".join(lines)[:3500]
                 else:
-                    await bot.send_message(task.chat_id, "На скриншоте прилавка не найдено товаров.")
+                    text = "На скриншоте прилавка не найдено товаров."
+                await bot.send_message(task.chat_id, text + photo_limit_note)
                 continue
 
             add_items_to_server_db(server, uid_key, found_items)
@@ -442,15 +437,10 @@ async def _worker_loop(bot: Bot) -> None:
                 lang = user_info.get("lang", "ru")
                 names = [get_item_name(item_id, lang) for item_id in found_items]
                 items_str = ", ".join(names)[:3500]
-                await bot.send_message(
-                    task.chat_id,
-                    f"Скриншот обработан! Предметы добавлены на вашу витрину:\n{items_str}",
-                )
+                text = f"Скриншот обработан! Предметы добавлены на вашу витрину:\n{items_str}"
             else:
-                await bot.send_message(
-                    task.chat_id,
-                    "На скриншоте не найдено совпадений со списком предметов.",
-                )
+                text = "На скриншоте не найдено совпадений со списком предметов."
+            await bot.send_message(task.chat_id, text + photo_limit_note)
         except Exception as e:
             logger.exception("Ошибка при обработке картинки через Gemini: %s", e)
             try:

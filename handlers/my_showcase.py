@@ -226,11 +226,14 @@ async def cb_my_add_photo(callback: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(MyShowcaseStates.waiting_photo)
     await callback.answer()
     if callback.message:
-        await callback.message.answer(
+        text = (
             f"Отправьте фотографию(и) для вашей витрины (сейчас загружено: {count}/{MAX_USER_PHOTOS} фото).\n"
-            "Когда закончите, нажмите «Отмена».",
-            reply_markup=cancel_kb(),
+            "Когда закончите, нажмите «Отмена»."
         )
+        try:
+            await callback.message.edit_text(text, reply_markup=cancel_kb())
+        except TelegramBadRequest:
+            await callback.message.answer(text, reply_markup=cancel_kb())
 
 
 @router.callback_query(F.data.startswith("my_item:"))
@@ -341,7 +344,7 @@ async def cb_my_add_item(callback: CallbackQuery) -> None:
     if callback.message:
         await callback.message.answer(
             "Выберите способ добавления на витрину.\n"
-            "Со скриншота можно добавить как магазин Гленна, так и ваш прилавок:",
+            "Со скриншота можно считать магазин Гленна или ваш прилавок, либо просто загрузить картинку:",
             reply_markup=add_item_mode_kb(),
         )
 
@@ -394,7 +397,7 @@ async def handle_scan_photo(message: Message, state: FSMContext) -> None:
             chat_id=message.chat.id,
             username=username,
             file_id=photo.file_id,
-            save_photo=False,
+            save_photo=True,
         )
     )
     if not enqueued:

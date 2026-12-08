@@ -124,10 +124,7 @@ def item_category_kb() -> InlineKeyboardMarkup:
 
 def my_showcase_kb(has_content: bool) -> InlineKeyboardMarkup:
     rows = [
-        [
-            InlineKeyboardButton(text="📷 Добавить фото", callback_data="my_add_photo", style="primary"),
-            InlineKeyboardButton(text="➕ Добавить предмет", callback_data="my_add_item", style="primary"),
-        ]
+        [InlineKeyboardButton(text="➕ Добавить", callback_data="my_add_item", style="primary")],
     ]
     if has_content:
         rows.append([InlineKeyboardButton(text="Очистить витрину", callback_data="clear_showcase")])
@@ -150,6 +147,7 @@ def add_item_mode_kb() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="✏️ Вручную", callback_data="my_add_item_manual", style="primary"),
                 InlineKeyboardButton(text="📷 Со скриншота", callback_data="my_add_item_scan", style="primary"),
             ],
+            [InlineKeyboardButton(text="🖼️ Добавить картинку", callback_data="my_add_photo", style="primary")],
             [InlineKeyboardButton(text="Отмена", callback_data="cancel")],
         ]
     )

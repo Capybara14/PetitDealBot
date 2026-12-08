@@ -9,6 +9,8 @@ from aiogram.methods import EditMessageText, SendRichMessage
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
+    InputRichBlockButtons,
+    InputRichBlockDivider,
     InputRichBlockParagraph,
     InputRichBlockSectionHeading,
     InputRichBlockTable,
@@ -211,30 +213,35 @@ async def cb_pick_stall(callback: CallbackQuery, bot: Bot) -> None:
 
     skey = stall_key(sname)
     shop_db = get_server_db(server)
-    blocks = [InputRichBlockSectionHeading(text=sname, size=2)]
-    for owner_id in owner_ids:
+    blocks = [
+        InputRichBlockSectionHeading(text=f"🛒 {sname}", size=2),
+        InputRichBlockParagraph(text=f"Продавцов: {len(owner_ids)}"),
+    ]
+    for idx, owner_id in enumerate(owner_ids):
+        if idx > 0:
+            blocks.append(InputRichBlockDivider())
         owner = users_db.get(owner_id, {})
         stall_entry = next(
             (x for x in shop_db.get(owner_id, {}).get("stall", []) if normalize_text(x.get("name", "")) == sname),
             None,
         )
-        qty_price = f" — {stall_entry['count']} шт. × {stall_entry['price']}" if stall_entry else ""
+        text_parts: list = [
+            "Звёздный код: ",
+            RichTextCode(text=str(owner.get("planet_code", "-"))),
+            "\nUID: ",
+            RichTextCode(text=str(owner.get("uid", "-"))),
+        ]
+        if stall_entry:
+            text_parts.append(f"\nКоличество: {stall_entry['count']} шт.\nЦена: {stall_entry['price']}")
+        blocks.append(InputRichBlockParagraph(text=text_parts))
         blocks.append(
-            InputRichBlockParagraph(
-                text=[
-                    "• Звёздный код: ",
-                    RichTextCode(text=str(owner.get("planet_code", "-"))),
-                    " | UID: ",
-                    RichTextCode(text=str(owner.get("uid", "-"))),
-                    qty_price,
-                    " ",
-                    RichTextButton(
-                        button=RichMessageButton(
-                            text="Нет",
-                            callback_data=f"fake_stall:{server}:{skey}:{owner_id}",
-                            style="danger",
-                        )
-                    ),
+            InputRichBlockButtons(
+                buttons=[
+                    RichMessageButton(
+                        text="Нет",
+                        callback_data=f"fake_stall:{server}:{skey}:{owner_id}",
+                        style="danger",
+                    )
                 ]
             )
         )
