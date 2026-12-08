@@ -6,7 +6,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.types import BotCommand, BotCommandScopeAllPrivateChats, MenuButtonCommands
 
 from config import BOT_TOKEN
-from handlers import admin, search, setup, showcase
+from handlers import admin, item_reports, my_showcase, search, setup, showcase, stall
 from middlewares.global_middleware import AntiSpamMiddleware, ban_middleware
 from services.gemini_worker import gemini_worker_task
 from services.storage import daily_reset_task, dump_all, load_all, periodic_dump_task
@@ -45,7 +45,15 @@ async def main() -> None:
     dp.callback_query.filter(F.message.chat.type == "private")
     dp.update.outer_middleware(ban_middleware)
     dp.update.outer_middleware(AntiSpamMiddleware())
-    dp.include_routers(admin.router, setup.router, showcase.router, search.router)
+    dp.include_routers(
+        admin.router,
+        setup.router,
+        showcase.router,
+        my_showcase.router,
+        stall.router,
+        item_reports.router,
+        search.router,
+    )
 
     dump_task = asyncio.create_task(periodic_dump_task())
     reset_task = asyncio.create_task(daily_reset_task())

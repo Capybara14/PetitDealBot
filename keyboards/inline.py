@@ -155,20 +155,21 @@ def add_item_mode_kb() -> InlineKeyboardMarkup:
     )
 
 
-def owner_check_item_kb(server: str, item_id: str) -> InlineKeyboardMarkup:
+def owner_check_kb(confirm_data: str, deny_data: str, place: str = "витрины") -> InlineKeyboardMarkup:
+    in_place = "на прилавке" if place == "прилавка" else "на полке"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="Да, снять с витрины",
-                    callback_data=f"owner_confirm_empty:{server}:{item_id}",
+                    text=f"Да, снять с {place}",
+                    callback_data=confirm_data,
                     style="danger",
                 )
             ],
             [
                 InlineKeyboardButton(
-                    text="✅ Нет, товар есть на полке",
-                    callback_data=f"owner_deny_empty:{server}:{item_id}",
+                    text=f"✅ Нет, товар есть {in_place}",
+                    callback_data=deny_data,
                     style="primary",
                 )
             ],
