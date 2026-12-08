@@ -15,6 +15,8 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+for _noisy in ("aiogram", "httpx", "httpx2", "httpcore", "httpcore2", "google_genai"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 async def main() -> None:
@@ -29,10 +31,11 @@ async def main() -> None:
         [
             BotCommand(command="start", description="🏠 Главное меню"),
             BotCommand(command="showcases", description="🛍️ Просмотр витрин"),
-            BotCommand(command="search", description="🔍 Поиск предмета"),
             BotCommand(command="catalog", description="📋 Каталог предметов"),
-            BotCommand(command="add", description="📸 Добавить витрину"),
+            BotCommand(command="stall", description="🪑 Прилавок"),
+            BotCommand(command="add", description="🏪 Моя витрина"),
             BotCommand(command="settings", description="⚙️ Настройки профиля"),
+            BotCommand(command="bug", description="🐞 Сообщить о баге"),
         ],
         scope=BotCommandScopeAllPrivateChats(),
     )

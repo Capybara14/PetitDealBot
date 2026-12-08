@@ -1,11 +1,14 @@
-from aiogram import F, Router
+import html
+
+from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from keyboards.inline import cancel_kb, open_mode_kb, server_kb, settings_edit_kb
+from config import ADMIN_IDS, VALID_LANGS
+from keyboards.inline import cancel_kb, lang_kb, settings_edit_kb
 from keyboards.reply import main_menu_kb
 from services.storage import has_profile, users_db
 
@@ -15,15 +18,18 @@ VALID_SERVERS = {"eu", "asia"}
 
 
 class SetupStates(StatesGroup):
-    waiting_server = State()
     waiting_uid = State()
     waiting_planet_code = State()
-    waiting_open_mode = State()
+    waiting_lang = State()
+
+
+class BugReportStates(StatesGroup):
+    waiting_text = State()
 
 
 async def start_setup(message: Message, state: FSMContext) -> None:
-    await state.set_state(SetupStates.waiting_server)
-    await message.answer("Выберите ваш сервер:", reply_markup=server_kb())
+    await state.set_state(SetupStates.waiting_uid)
+    await message.answer("Введите ваш игровой UID:")
 
 
 @router.message(CommandStart())
@@ -33,10 +39,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         await start_setup(message, state)
     else:
         await state.clear()
-        await message.answer(
-            "С возвращением!",
-            reply_markup=main_menu_kb(),
-        )
+        await message.answer("С возвращением!", reply_markup=main_menu_kb())
 
 
 @router.message(F.text == "⚙️ Настройки")
@@ -44,12 +47,12 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
 async def menu_settings(message: Message, state: FSMContext) -> None:
     if has_profile(message.from_user.id):
         user = users_db[str(message.from_user.id)]
+        lang_label = "English" if user.get("lang") == "en" else "Русский"
         await message.answer(
             f"Текущие настройки:\n"
-            f"Сервер: {user.get('server', 'eu').upper()}\n"
             f"UID: {user.get('uid', '-')}\n"
-            f"Код планеты: {user.get('planet_code', '-')}\n"
-            f"Режим открытия: {user.get('open_mode', '-')}",
+            f"Звёздный код: {user.get('planet_code', '-')}\n"
+            f"Язык игры: {lang_label}",
             reply_markup=settings_edit_kb(),
         )
     else:
@@ -63,99 +66,127 @@ async def cb_edit_settings(callback: CallbackQuery, state: FSMContext) -> None:
         await start_setup(callback.message, state)
 
 
-@router.callback_query(SetupStates.waiting_server, F.data.startswith("set_server:"))
-async def process_server(callback: CallbackQuery, state: FSMContext) -> None:
-    server = callback.data.split(":", 1)[1]
-    if server not in VALID_SERVERS:
-        await callback.answer("Некорректный сервер.", show_alert=True)
-        return
-    await state.update_data(server=server)
-    await state.set_state(SetupStates.waiting_uid)
-    if callback.message:
-        await callback.message.edit_text(f"Выбран сервер: {server.upper()}")
-        await callback.message.answer("Введите ваш игровой UID:", reply_markup=cancel_kb())
-    await callback.answer()
-
-
 @router.message(SetupStates.waiting_uid)
 async def process_uid(message: Message, state: FSMContext) -> None:
     if not message.text:
-        await message.answer("Пожалуйста, введите UID текстом.", reply_markup=cancel_kb())
+        await message.answer("Пожалуйста, введите UID текстом.")
         return
     uid = message.text.strip()
-    if not uid or len(uid) > MAX_FIELD_LEN:
-        await message.answer(f"UID должен быть от 1 до {MAX_FIELD_LEN} символов.", reply_markup=cancel_kb())
+    if not uid.isdigit() or len(uid) != 9 or uid[0] not in ("7", "8"):
+        await message.answer("Некорректный UID. Введите 9-значный игровой UID:")
         return
-    await state.update_data(uid=uid)
+    server = "eu" if uid[0] == "7" else "asia"
+    await state.update_data(uid=uid, server=server)
     await state.set_state(SetupStates.waiting_planet_code)
-    await message.answer("Введите код вашей планеты:", reply_markup=cancel_kb())
+    await message.answer("Введите ваш звёздный код:")
+
+
+@router.callback_query(F.data == "change_lang")
+async def cb_change_lang(callback: CallbackQuery) -> None:
+    if not has_profile(callback.from_user.id):
+        await callback.answer("Сначала настройте профиль через /start.")
+        return
+    await callback.answer()
+    if callback.message:
+        await callback.message.answer("Введите язык вашей игры", reply_markup=lang_kb())
+
+
+@router.callback_query(F.data.startswith("set_lang:"))
+async def cb_set_lang(callback: CallbackQuery, state: FSMContext) -> None:
+    lang = callback.data.split(":", 1)[1]
+    if lang not in VALID_LANGS:
+        await callback.answer("Некорректный язык.", show_alert=True)
+        return
+
+    current_state = await state.get_state()
+    if current_state == SetupStates.waiting_lang:
+        data = await state.get_data()
+        if "server" not in data or "uid" not in data or "planet_code" not in data:
+            await state.clear()
+            if callback.message:
+                await callback.message.answer("Сессия настройки устарела. Начните заново через /start.")
+            await callback.answer()
+            return
+        entry = users_db.setdefault(str(callback.from_user.id), {})
+        entry.update(
+            {
+                "server": data["server"],
+                "uid": data["uid"],
+                "planet_code": data["planet_code"],
+                "lang": lang,
+            }
+        )
+        await state.clear()
+        if callback.message:
+            await callback.message.edit_text(f"Язык: {'English' if lang == 'en' else 'Русский'}")
+            await callback.message.answer("Настройки сохранены!", reply_markup=main_menu_kb())
+        await callback.answer()
+        return
+
+    if has_profile(callback.from_user.id):
+        users_db[str(callback.from_user.id)]["lang"] = lang
+        if callback.message:
+            await callback.message.edit_text(
+                f"Язык игры обновлён: {'English' if lang == 'en' else 'Русский'}"
+            )
+    await callback.answer()
 
 
 @router.message(SetupStates.waiting_planet_code)
 async def process_planet_code(message: Message, state: FSMContext) -> None:
     if not message.text:
-        await message.answer("Пожалуйста, введите код планеты текстом.", reply_markup=cancel_kb())
+        await message.answer("Пожалуйста, введите звёздный код текстом.")
         return
     planet_code = message.text.strip()
-    if not planet_code or len(planet_code) > MAX_FIELD_LEN:
-        await message.answer(f"Код планеты должен быть от 1 до {MAX_FIELD_LEN} символов.", reply_markup=cancel_kb())
+    if len(planet_code) not in (8, 12):
+        await message.answer("Звёздный код должен содержать 8 или 12 символов. Попробуйте ещё раз:")
         return
+    if len(planet_code) == 12:
+        planet_code = planet_code[4:]
     await state.update_data(planet_code=planet_code)
-    await state.set_state(SetupStates.waiting_open_mode)
+    await state.set_state(SetupStates.waiting_lang)
+    await message.answer("Введите язык вашей игры", reply_markup=lang_kb())
+
+
+@router.message(Command("bug"))
+async def cmd_bug_report(message: Message, state: FSMContext) -> None:
+    await state.set_state(BugReportStates.waiting_text)
     await message.answer(
-        "Выберите режим открытия вашей планеты (или напишите свой вариант):",
-        reply_markup=open_mode_kb(),
+        "Опишите проблему или баг (можно прикрепить скриншот):",
+        reply_markup=cancel_kb(),
     )
 
 
-async def _save_user_profile(user_id: int, state: FSMContext, open_mode: str) -> bool:
-    data = await state.get_data()
-    if "server" not in data or "uid" not in data or "planet_code" not in data:
-        await state.clear()
-        return False
-    entry = users_db.setdefault(str(user_id), {})
-    entry.update(
-        {
-            "server": data["server"],
-            "uid": data["uid"],
-            "planet_code": data["planet_code"],
-            "open_mode": open_mode,
-        }
-    )
+@router.message(BugReportStates.waiting_text)
+async def process_bug_report(message: Message, state: FSMContext, bot: Bot) -> None:
+    report_text = (message.text or message.caption or "").strip()
+    if not report_text and not message.photo:
+        await message.answer("Пожалуйста, опишите проблему текстом или прикрепите скриншот.", reply_markup=cancel_kb())
+        return
     await state.clear()
-    return True
 
+    sender = f"@{message.from_user.username}" if message.from_user.username else message.from_user.full_name
+    admin_text = (
+        f"🐞 <b>Репорт о баге</b>\n"
+        f"От: {html.escape(sender)} (ID: <code>{message.from_user.id}</code>)\n\n"
+        f"{html.escape(report_text[:3500])}"
+    )
 
-@router.callback_query(SetupStates.waiting_open_mode, F.data.startswith("set_mode:"))
-async def process_open_mode_cb(callback: CallbackQuery, state: FSMContext) -> None:
-    open_mode = callback.data.split(":", 1)[1].strip()
-    if not open_mode or len(open_mode) > MAX_FIELD_LEN:
-        await callback.answer("Некорректный режим открытия.", show_alert=True)
-        return
-    saved = await _save_user_profile(callback.from_user.id, state, open_mode)
-    if callback.message:
-        if saved:
-            await callback.message.edit_text(f"Режим открытия: {open_mode}")
-            await callback.message.answer("Настройки сохранены!", reply_markup=main_menu_kb())
-        else:
-            await callback.message.answer("Сессия настройки устарела. Начните заново через /start.")
-    await callback.answer()
+    for admin_id in ADMIN_IDS:
+        try:
+            if message.photo:
+                await bot.send_photo(
+                    admin_id,
+                    photo=message.photo[-1].file_id,
+                    caption=admin_text[:1024],
+                    parse_mode="HTML",
+                )
+            else:
+                await bot.send_message(admin_id, admin_text, parse_mode="HTML")
+        except Exception:
+            pass
 
-
-@router.message(SetupStates.waiting_open_mode)
-async def process_open_mode_text(message: Message, state: FSMContext) -> None:
-    if not message.text:
-        await message.answer("Пожалуйста, выберите вариант кнопкой или введите текст.", reply_markup=open_mode_kb())
-        return
-    open_mode = message.text.strip()
-    if not open_mode or len(open_mode) > MAX_FIELD_LEN:
-        await message.answer(f"Режим должен быть от 1 до {MAX_FIELD_LEN} символов.", reply_markup=open_mode_kb())
-        return
-    saved = await _save_user_profile(message.from_user.id, state, open_mode)
-    if saved:
-        await message.answer("Настройки сохранены!", reply_markup=main_menu_kb())
-    else:
-        await message.answer("Сессия настройки устарела. Начните заново через /start.")
+    await message.answer("Спасибо! Сообщение об ошибке отправлено администраторам.", reply_markup=main_menu_kb())
 
 
 @router.callback_query(F.data == "cancel")
