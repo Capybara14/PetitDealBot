@@ -10,6 +10,7 @@ from handlers import admin, item_reports, my_showcase, search, setup, showcase, 
 from middlewares.global_middleware import AntiSpamMiddleware, ban_middleware
 from services.gemini_worker import gemini_worker_task
 from services.storage import daily_reset_task, dump_all, load_all, periodic_dump_task
+from wispbyte_waker import waker
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,6 +59,7 @@ async def main() -> None:
     dump_task = asyncio.create_task(periodic_dump_task())
     reset_task = asyncio.create_task(daily_reset_task())
     worker_task = asyncio.create_task(gemini_worker_task(bot))
+    waker_task = asyncio.create_task(waker(15, bot))
 
     try:
         await dp.start_polling(bot)
@@ -65,6 +67,7 @@ async def main() -> None:
         dump_task.cancel()
         reset_task.cancel()
         worker_task.cancel()
+        waker_task.cancel()
         dump_all()
         await bot.session.close()
 

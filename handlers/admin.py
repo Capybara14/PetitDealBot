@@ -275,7 +275,7 @@ async def process_admin_add_item(message: Message, state: FSMContext) -> None:
     if too_long:
         parts.append(f"Слишком длинные (макс. {MAX_ITEM_LEN} симв.):\n• " + "\n• ".join(too_long))
 
-    await message.answer("\n\n".join(parts), reply_markup=cancel_kb())
+    await message.answer("\n\n".join(parts))
 
 
 def _find_item_id(raw_line: str) -> str | None:
@@ -346,4 +346,4 @@ async def process_admin_remove_item(message: Message, state: FSMContext) -> None
     if not_found:
         parts.append("Не найдено в базе:\n• " + "\n• ".join(not_found))
 
-    await message.answer("\n\n".join(parts) or "Ничего не удалено.", reply_markup=cancel_kb())
+    await message.answer("\n\n".join(parts) or "Ничего не удалено.")

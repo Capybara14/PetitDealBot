@@ -523,8 +523,7 @@ async def handle_photo(message: Message, state: FSMContext) -> None:
     touch_user_showcase(message.from_user.id)
 
     await message.answer(
-        f"Фотография добавлена на вашу витрину ({len(shop['photos'])}/{MAX_USER_PHOTOS} фото).",
-        reply_markup=cancel_kb(),
+        f"Фотография добавлена на вашу витрину ({len(shop['photos'])}/{MAX_USER_PHOTOS} фото)."
     )
 
 
